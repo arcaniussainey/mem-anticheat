@@ -78,6 +78,20 @@ int guard_get(GuardedInt* g, int32_t* out){
 }
 
 
+/*
+    We shouldn't be doing arithmetic on enc itself, as XOR doesn't
+    preserve addition. Get the value, do the operation, and store it again.
+    Return -1 if the result can't be represented by an int32.
+*/
+int guard_add(GuardedInt* g, int32_t amnt){
+    int32_t val;
+    if (!guard_get(g, &val)){return 0;}
+    int64_t ret = (int64_t)val + amnt;
+    if (ret > INT32_MAX || ret < INT32_MIN){return -1;}
+    guard_set(g, (int32_t)ret);
+    return 1;
+}
+
 // FNV-1a, a byte at a time. Nothing fancy, we just want any change to move the hash
 uint32_t fnv1a(unsigned char* data, size_t len){
     uint32_t h = 2166136261u;
@@ -125,6 +139,11 @@ int main(){
     printf("read back: %d (ok=%d)\n", out, ok);
 
     printf("scanner hits for 100 in our struct: %d\n", scan_for_value(&health, sizeof(health), 100));
+
+    guard_add(&health, -10);
+    guard_get(&health, &out);
+    printf("after subtracting 10: %d\n",out);
+    guard_set(&health,100);
 
     // the same value written twice should look different in memory
     uint32_t before = health.enc;
