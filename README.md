@@ -24,3 +24,6 @@ For data that never changes we don't need any of that. Hash it at startup, and h
 - Checking on a timer. The jitter matters, a fixed interval can be learned.
 - Doing anything useful when tampering is detected. Right now we just return 0. Deciding what to do about it (and when, so the cheat author can't tell which check fired) is arguably the interesting design question.
 - The OS side of things (VirtualQuery, page protections) which is where a real implementation would live.
+
+
+For arithmetic on a guarded int we have to get the original value first. `guard_add` returns 0 if we couldn't read it, and -1 if the addition exceeds the range of an int32. Neither should modify the value. These checks are for our own process/allocated buffers, and aren't proof that the process hasn't been modified.

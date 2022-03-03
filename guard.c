@@ -115,6 +115,18 @@ int region_verify(Region* r){
 }
 
 
+/*
+    If we have more than one region we want to know WHICH region changed,
+    rather than just being told that one of them did. Return the index of
+    the first one that fails or n if none did.
+*/
+size_t verify_regions(Region* regions, size_t n){
+    for (size_t i=0; i<n; i++){
+        if (!region_verify(&regions[i])){return i;}
+    }
+    return n;
+}
+
 // what a naive scanner does: look through our memory for a 32 bit value
 int scan_for_value(void* mem, size_t len, int32_t target){
     int hits = 0;
@@ -164,6 +176,12 @@ int main(){
 
     config[10] ^= 0x01; // one bit
     printf("region intact after 1 bit flip: %d\n", region_verify(&r));
+
+    Region regions[2];
+    region_init(&regions[0],config,32);
+    region_init(&regions[1],config+32,32);
+    config[40] ^= 1;
+    printf("region which changed: %zu\n", verify_regions(regions,2));
 
     // we should probably run region_verify on a timer with some jitter,
     // otherwise a cheat can learn when we check and restore bytes just before.
