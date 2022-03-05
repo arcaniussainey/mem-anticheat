@@ -92,6 +92,16 @@ int guard_add(GuardedInt* g, int32_t amnt){
     return 1;
 }
 
+// return the same values as guard_add. We don't want to change g if it fails.
+int guard_mul(GuardedInt* g, int32_t amnt){
+    int32_t val;
+    if (!guard_get(g,&val)){return 0;}
+    int64_t ret = (int64_t)val * amnt;
+    if (ret > INT32_MAX || ret < INT32_MIN){return -1;}
+    guard_set(g,(int32_t)ret);
+    return 1;
+}
+
 // FNV-1a, a byte at a time. Nothing fancy, we just want any change to move the hash
 uint32_t fnv1a(unsigned char* data, size_t len){
     uint32_t h = 2166136261u;
