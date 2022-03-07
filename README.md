@@ -5,7 +5,7 @@ The idea here is to look at a couple of things we could do to determine if the m
 ## Using The Project
 
 ```
-gcc -o guard guard.c
+gcc -o guard guard.c main.c
 ./guard
 ```
 
