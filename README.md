@@ -9,6 +9,8 @@ gcc -o guard guard.c main.c
 ./guard
 ```
 
+The tests can be run with `make check`. More on the representation in [Guard.md](Guard.md).
+
 ## Making The Project
 
 Consider the representation of health for a moment. A fairly normal implementation would just be an int, whose value is both what the game operates on and what the user sees. A scanner can compare the value the user sees against memory, and reduce the number of candidates as health changes.
