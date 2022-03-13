@@ -12,3 +12,6 @@ check: tests
 
 clean:
 	rm -f guard tests
+
+game: game.c guard.c guard.h
+	$(CC) $(CFLAGS) -o game game.c guard.c
