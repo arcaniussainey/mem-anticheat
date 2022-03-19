@@ -36,6 +36,7 @@ int main(int argc,char** argv){
     }
 
     Battle b;
+    GuardedInt hp;
     int ret;
     char com[32];
     int status = 0;
@@ -43,11 +44,17 @@ int main(int argc,char** argv){
         if (fscanf(in,"%d %d %d %d %u",&ret,&b.hp,&b.enemy,&b.potions,&b.turn)!=5){
             fprintf(stderr,"Lost connection to monitor\n"); status=1; break;
         }
+        guard_set(&hp,b.hp);
         if (ret < 0){printf("State rejected (%d)\n",ret);}
         printf("Health: %d  Enemy: %d  Potions: %d\n",b.hp,b.enemy,b.potions);
         if (b.hp <= 0 || b.enemy <= 0){break;}
         printf("a(ttack), h(eal), q(uit): "); fflush(stdout);
         if (!fgets(com,sizeof(com),stdin) || com[0]=='q'){break;}
+        // don't consume a turn if the local value doesn't even pass the guard.
+        if (!guard_get(&hp,&b.hp)){
+            printf("Health value changed\n");
+            b.hp = -1; // the monitor will give us back the actual state
+        }
         if (fprintf(out,"%c %u %d %d %d\n",com[0],b.turn,b.hp,b.enemy,b.potions)<0 || fflush(out)!=0){
             status=1; break;
         }

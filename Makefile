@@ -13,8 +13,8 @@ check: tests
 clean:
 	rm -f guard tests
 
-game: game.c battle.h monitor
-	$(CC) $(CFLAGS) -o game game.c
+game: game.c battle.h guard.c guard.h monitor
+	$(CC) $(CFLAGS) -o game game.c guard.c
 
 monitor: monitor.c battle.c battle.h
 	$(CC) $(CFLAGS) -o monitor monitor.c battle.c
