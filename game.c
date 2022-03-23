@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <signal.h>
+#include <string.h>
 #include <sys/wait.h>
 #include "guard.h"
 #include "battle.h"
@@ -13,6 +14,9 @@
     we can communicate the operation we want to do over a pipe.
     We need 2 pipes since each one only goes in one direction.
 */
+static Battle b;
+static GuardedInt hp;
+
 int main(int argc,char** argv){
     int to[2], from[2];
     if (pipe(to) != 0){return 1;}
@@ -35,8 +39,11 @@ int main(int argc,char** argv){
         waitpid(pid,NULL,0); return 1;
     }
 
-    Battle b;
-    GuardedInt hp;
+    // for testing our own game. We can get the address without having
+    // to go about finding it every time we compile the game.
+    if (getenv("GAME_ADDR")){
+        printf("hp=%p enc=%p\n",(void*)&b.hp,(void*)&hp.enc);
+    }
     int ret;
     char com[32];
     int status = 0;
@@ -51,7 +58,8 @@ int main(int argc,char** argv){
         printf("a(ttack), h(eal), q(uit): "); fflush(stdout);
         if (!fgets(com,sizeof(com),stdin) || com[0]=='q'){break;}
         // don't consume a turn if the local value doesn't even pass the guard.
-        if (!guard_get(&hp,&b.hp)){
+        int32_t val;
+        if (!guard_get(&hp,&val) || val != b.hp){
             printf("Health value changed\n");
             b.hp = -1; // the monitor will give us back the actual state
         }
