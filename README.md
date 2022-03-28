@@ -29,3 +29,21 @@ For data that never changes we don't need any of that. Hash it at startup, and h
 
 
 For arithmetic on a guarded int we have to get the original value first. `guard_add` returns 0 if we couldn't read it, and -1 if the addition exceeds the range of an int32. Neither should modify the value. These checks are for our own process/allocated buffers, and aren't proof that the process hasn't been modified.
+
+
+## A game
+
+`make game` should give us both a game and a monitor (on Linux). Run `./game`, and the game will start the monitor for us. The monitor can also be compiled/ran on its own, ie:
+
+```
+make monitor
+./monitor
+```
+
+The initial state it prints out is `1 100 60 2 0` (return value, health, enemy health, number of potions, turn). We can send `a 0 100 60 2` to attack. Sending this again won't give us another attack, as the turn and other values have changed.
+
+The way we're doing this now is fairly different from the initial project. For a client we have to assume that some amount of its memory will be modified. Rather than ask it how much damage we did (which would be rather stupid), we can ask what action it's doing. We know how much damage an attack does, and so does our monitor. The player can change the values in their game, but that doesn't change the values used by the monitor to do the operations. If the copies differ, we give the game its state back and don't do the requested action.
+
+Notably this isn't some way of preventing someone from modifying memory. We keep the two processes separate, but on a normal computer the user could also modify the monitor. They could even replace the monitor with another executable. We'd need to have that portion of the game run somewhere the player doesn't control if we actually cared about the result. The checks on the client are still useful for looking at modifications to our own memory.
+
+For the sake of testing, `GAME_ADDR=1 ./game` prints out the addresses of the health value and its encoded value. With a memory editor one can change either while the game is waiting for input. On the next attack, the game should get its state back with no change in turn. It doesn't try to attach to other programs, or to identify the memory editor.
