@@ -5,6 +5,8 @@
 #include <signal.h>
 #include <string.h>
 #include <sys/wait.h>
+#include <sys/socket.h>
+#include <sys/un.h>
 #include "guard.h"
 #include "battle.h"
 
@@ -17,26 +19,57 @@
 static Battle b;
 static GuardedInt hp;
 
-int main(int argc,char** argv){
+// Returns 2 fds (read, write), and the pid if we started the monitor.
+int start_monitor(const char* path,int* fds,pid_t* pid){
     int to[2], from[2];
-    if (pipe(to) != 0){return 1;}
-    if (pipe(from) != 0){close(to[0]); close(to[1]); return 1;}
-    pid_t pid = fork();
-    if (pid == 0){
+    if (pipe(to) != 0){return 0;}
+    if (pipe(from) != 0){close(to[0]); close(to[1]); return 0;}
+    *pid = fork();
+    if (*pid == 0){
         if (dup2(to[0],STDIN_FILENO)<0 || dup2(from[1],STDOUT_FILENO)<0){_exit(1);}
         close(to[0]); close(to[1]); close(from[0]); close(from[1]);
-        execl(argc>1?argv[1]:"./monitor","monitor",(char*)NULL);
+        execl(path,"monitor",(char*)NULL);
         _exit(1);
     }
     close(to[0]); close(from[1]);
-    if (pid < 0){close(to[1]); close(from[0]); return 1;}
+    if (*pid < 0){close(to[1]); close(from[0]); return 0;}
+    fds[0] = from[0]; fds[1] = to[1];
+    return 1;
+}
+
+int connect_monitor(const char* path,int* fds){
+    struct sockaddr_un addr = {0};
+    addr.sun_family = AF_UNIX;
+    if (strlen(path) >= sizeof(addr.sun_path)){return 0;}
+    strcpy(addr.sun_path,path);
+    int sock = socket(AF_UNIX,SOCK_STREAM,0);
+    if (sock < 0){return 0;}
+    if (connect(sock,(struct sockaddr*)&addr,sizeof(addr)) != 0){
+        perror("connect"); close(sock); return 0;
+    }
+    // we want a FILE for each direction, so use 2 fds to the same socket.
+    int wr = dup(sock);
+    if (wr < 0){close(sock); return 0;}
+    fds[0] = sock; fds[1] = wr;
+    return 1;
+}
+
+int main(int argc,char** argv){
+    int fds[2];
+    pid_t pid = -1;
+    if (argc == 3 && !strcmp(argv[1],"--connect")){
+        if (!connect_monitor(argv[2],fds)){return 1;}
+    } else {
+        if (argc > 2 || !start_monitor(argc>1?argv[1]:"./monitor",fds,&pid)){return 1;}
+    }
     signal(SIGPIPE,SIG_IGN);
-    FILE* out = fdopen(to[1],"w");
-    FILE* in = fdopen(from[0],"r");
+    FILE* out = fdopen(fds[1],"w");
+    FILE* in = fdopen(fds[0],"r");
     if (!out || !in){
-        if (out){fclose(out);} else {close(to[1]);}
-        if (in){fclose(in);} else {close(from[0]);}
-        waitpid(pid,NULL,0); return 1;
+        if (out){fclose(out);} else {close(fds[1]);}
+        if (in){fclose(in);} else {close(fds[0]);}
+        if (pid > 0){waitpid(pid,NULL,0);}
+        return 1;
     }
 
     // for testing our own game. We can get the address without having
@@ -68,6 +101,6 @@ int main(int argc,char** argv){
         }
     }
     fclose(out); fclose(in);
-    waitpid(pid,NULL,0);
+    if (pid > 0){waitpid(pid,NULL,0);}
     return status;
 }

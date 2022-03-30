@@ -47,3 +47,17 @@ The way we're doing this now is fairly different from the initial project. For a
 Notably this isn't some way of preventing someone from modifying memory. We keep the two processes separate, but on a normal computer the user could also modify the monitor. They could even replace the monitor with another executable. We'd need to have that portion of the game run somewhere the player doesn't control if we actually cared about the result. The checks on the client are still useful for looking at modifications to our own memory.
 
 For the sake of testing, `GAME_ADDR=1 ./game` prints out the addresses of the health value and its encoded value. With a memory editor one can change either while the game is waiting for input. On the next attack, the game should get its state back with no change in turn. It doesn't try to attach to other programs, or to identify the memory editor.
+
+We can also run the monitor before running the game now. Given some directory we own (for the socket), in one terminal:
+
+```
+./monitor --socket ./battle.sock
+```
+
+And from another terminal in the same directory:
+
+```
+./game --connect ./battle.sock
+```
+
+The socket gives us both directions of communication (the two FILEs in game actually use the same connection). It's a local socket and we only accept one game, not a service for a bunch of users. If the monitor dies we have no more game. It's much like the pipe implementation, barring how we get our descriptors in the first place. There isn't any authentication between the two programs, so don't consider this a way of trusting arbitrary clients or of trusting the monitor on someone else's computer.
